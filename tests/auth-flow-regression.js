@@ -25,8 +25,14 @@ async (page) => {
     tasks = [{ id: 'guest-task', title: 'Guest original', category: 'work', date: '2026-09-18' }];
     persist();
   });
-  const productionUrl = 'https://dre645494896.github.io/MinTodo/';
+  const productionUrl = 'https://mintodo.cn/';
   check(await page.evaluate(() => getAuthRedirectUrl()) === productionUrl, 'local requests use production redirect');
+  check(await page.evaluate(() => {
+    const prior = window.__JIJIANDAIBAN_NATIVE__;
+    window.__JIJIANDAIBAN_NATIVE__ = true;
+    try { return getAuthRedirectUrl(); }
+    finally { window.__JIJIANDAIBAN_NATIVE__ = prior; }
+  }) === 'jijiandaiban://auth/callback', 'native redirect is unchanged');
   await page.locator('#accountStatus').click();
   await page.locator('#authForgotBtn').click();
   await page.locator('#authEmail').fill('test@example.com');

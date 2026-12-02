@@ -58,6 +58,10 @@ async (page) => {
   await page.locator('#authBetaCode').fill('mock-test-code.');
   await page.locator('#authSubmitBtn').click();
   await page.waitForFunction(() => document.querySelector('#authStatusText').textContent.includes('确认邮件已发送'));
+  check(requests.some(r => {
+    const url = new URL(r.url);
+    return url.pathname === '/auth/v1/signup' && url.searchParams.get('redirect_to') === 'https://mintodo.cn/';
+  }), 'signup uses the new production redirect');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#authModeBtn').click();
   await page.locator('#authOtpModeBtn').click();

@@ -7,8 +7,8 @@ On 2026-09-18 an unauthenticated diagnostic request using an intentionally inval
 ## Supabase dashboard changes
 
 - Project: `dnmszveczfcrbtzdehoj`.
-- Authentication > URL Configuration: set Site URL to `https://dre645494896.github.io/MinTodo/`.
-- Add that exact URL to allowed Redirect URLs. Preserve the existing native `jijiandaiban://auth/callback` entry. Do not add broad wildcard origins or disable email confirmation.
+- Authentication > URL Configuration: add `https://mintodo.cn/` to Redirect URLs before publishing the web callback change, and set it as the Site URL.
+- Preserve the native `jijiandaiban://auth/callback` entry and keep any existing `https://dre645494896.github.io/MinTodo/` entry during the transition for older clients. Do not add broad wildcard origins or disable email confirmation.
 - Authentication > Email Templates > Magic Link: include the server-issued `{{ .Token }}` for numeric email sign-in. Do not substitute a recovery template for this template.
 - Reset Password: retain `{{ .ConfirmationURL }}` so Supabase verifies the recovery token before returning to the application.
 - Verify that the email provider permits delivery to the test recipients. Do not purchase SMTP service or change credentials without approval.
