@@ -500,6 +500,26 @@
       white-space: nowrap;
     }
 
+    .date-inline-chip.solar-term {
+      flex: 0 0 auto;
+    }
+
+    @media (max-width: 1040px) {
+      .day-head.has-solar-term {
+        flex-wrap: wrap;
+      }
+
+      .day-head.has-solar-term .date-main {
+        flex: 1 0 100%;
+        flex-wrap: wrap;
+        row-gap: 3px;
+      }
+
+      .day-head.has-solar-term .date-inline-meta {
+        min-width: 2em;
+      }
+    }
+
     .account-pill:hover {
       color: var(--text);
       border-color: var(--line-strong);
@@ -3521,12 +3541,12 @@
       }
       return `<div class="mobile-date-track">${dates.map(date => {
         const key = toKey(date);
-        const lunar = getLunarInfo(date)?.display || "";
+        const dateLabel = getSolarTermName(date) || getLunarInfo(date)?.display || "";
         const dow = ["日","一","二","三","四","五","六"][date.getDay()];
         return `<button class="mobile-date-btn ${key === mobileSelectedDate ? "active" : ""}" type="button" data-mobile-date="${key}" onclick="setMobileDate('${key}','day')">
           <span class="dow">${dow}</span>
           <span class="num">${date.getDate()}</span>
-          <span class="lunar">${escapeHtml(lunar)}</span>
+          <span class="lunar">${escapeHtml(dateLabel)}</span>
         </button>`;
       }).join("")}</div>`;
     }
@@ -3545,13 +3565,13 @@
       const date = parseKey(dateKey);
       const tasksForDay = getMobileTasksForDate(dateKey);
       const notesForDay = getMobileNotesForDate(dateKey);
-      const lunar = getLunarInfo(date)?.display || "";
+      const dateLabel = [getSolarTermName(date), getLunarInfo(date)?.display].filter(Boolean).join(" · ");
       const title = `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 · ${["周日","周一","周二","周三","周四","周五","周六"][date.getDay()]}`;
       const empty = !tasksForDay.length && !notesForDay.length ? '<div class="mobile-empty">当天暂无任务</div>' : "";
       return `<section class="mobile-day-card" data-mobile-date="${dateKey}">
         <div class="mobile-day-title">
           <strong>${title}</strong>
-          <span>${escapeHtml(lunar)}</span>
+          <span>${escapeHtml(dateLabel)}</span>
         </div>
         <div class="task-list" data-date="${dateKey}">
           ${tasksForDay.map(task => renderTask(task, true)).join("")}
@@ -3598,7 +3618,7 @@
       const more = count > 3 ? `<span class="mobile-summary-more">+${count - 3}</span>` : "";
       return `<button class="mobile-month-cell ${date.getMonth() !== visibleMonth ? "other" : ""} ${isToday(date) ? "today" : ""}" type="button" onclick="setMobileDate('${key}','day')">
         <span class="daynum">${date.getDate()}</span>
-        <span class="lunar">${escapeHtml(getLunarInfo(date)?.display || "")}</span>
+        <span class="lunar">${escapeHtml(getSolarTermName(date) || getLunarInfo(date)?.display || "")}</span>
         <span class="mobile-summary-lines">${lines}${more}</span>
       </button>`;
     }
@@ -4123,6 +4143,7 @@
       const weekend = date.getDay() === 0 || date.getDay() === 6;
       const weekday = WEEKDAYS[(date.getDay() + 6) % 7];
       const marks = getDateMarks(date);
+      const solarTerm = getSolarTermName(date);
       const special = marks.find(mark => mark.kind === "special");
       const isWorkAdjustDay = marks.some(mark => mark.kind === "workday");
       const isRestDay = !isWorkAdjustDay && (weekend || marks.some(mark => mark.kind === "holiday"));
@@ -4146,11 +4167,11 @@
         selectedDateKey === key ? "selected-day" : ""
       ].filter(Boolean).join(" ");
       return `<article class="${classes}" data-date="${key}"${style} ondblclick="openModal('${key}')">
-        <div class="day-head">
+        <div class="day-head${solarTerm ? " has-solar-term" : ""}">
           <div class="date-main">
             <span class="date-num">${date.getDate()}</span>
             ${dayTypePill}
-            ${renderDateInlineMeta(date, marks)}
+            ${renderDateInlineMeta(date, marks, solarTerm)}
             <span class="date-week">${weekday}</span>
             ${today ? '<span class="today-pill">今天</span>' : ""}
           </div>
@@ -6712,13 +6733,20 @@
       return item && ["solar", "lunar"].includes(item.type) && Number(item.month) >= 1 && Number(item.month) <= 12 && Number(item.day) >= 1 && Number(item.day) <= 31 && typeof item.name === "string" && item.name.trim() && isHexColor(item.color);
     }
 
-    function renderDateInlineMeta(date, marks) {
+    function renderDateInlineMeta(date, marks, solarTerm) {
       const chips = [];
       const lunar = getLunarInfo(date);
       const pushChip = mark => {
         if (!mark?.name || chips.some(chip => chip.name === mark.name)) return;
         chips.push(mark);
       };
+      if (solarTerm) {
+        const termKey = normalizeFestivalKey(solarTerm);
+        const isSameTerm = mark => normalizeFestivalKey(mark.name) === termKey;
+        const special = marks.find(mark => mark.kind === "special" && isSameTerm(mark));
+        chips.push({ ...special, name: solarTerm, solarTerm: true });
+        marks = marks.filter(mark => !isSameTerm(mark));
+      }
       if (settings.lunarEnabled && lunar?.display) pushChip({ kind: "lunar", name: lunar.display });
       marks.filter(mark => mark.kind === "special").forEach(pushChip);
       marks.filter(mark => mark.kind !== "special").forEach(pushChip);
@@ -6727,9 +6755,19 @@
         ${chips.map((chip, index) => {
           const style = chip.kind === "special" ? ` style="--special-color:${chip.color}"` : "";
           const sep = index ? '<span class="date-inline-sep">·</span>' : "";
-          return `${sep}<span class="date-inline-chip ${chip.kind}"${style}>${escapeHtml(chip.name)}</span>`;
+          const classes = ["date-inline-chip", chip.kind, chip.solarTerm && "solar-term"].filter(Boolean).join(" ");
+          return `${sep}<span class="${classes}"${style}>${escapeHtml(chip.name)}</span>`;
         }).join("")}
       </span>`;
+    }
+
+    function getSolarTermName(date) {
+      const key = toKey(date);
+      try {
+        return window.chineseDays?.getSolarTerms?.(key)?.find(term => term.date === key)?.name || "";
+      } catch {
+        return "";
+      }
     }
 
     function getDateMarks(date) {
